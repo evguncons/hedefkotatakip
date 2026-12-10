@@ -1,0 +1,50 @@
+name: Apps Script'e dağıt
+
+# apps-script/ klasöründe main'e gelen her değişiklik Google Apps Script projesine
+# gönderilir ve mevcut web uygulaması dağıtımı (aynı /exec adresi) yeni sürüme güncellenir.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps-script/**"
+      - ".clasp.json"
+      - ".github/workflows/apps-script-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+env:
+  # index.html içindeki API_URL bu dağıtımı kullanır.
+  DEPLOYMENT_ID: AKfycbwgob1veFjUG7lI7f4NB6FxO94dGepdH64CYiCJdZLdfaj_hFCj7fZQ8s1s0pJqA3eH
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kimlik bilgisi kontrolü
+        id: auth
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::CLASPRC_JSON gizli anahtarı tanımlı değil. README'deki 'Apps Script otomatik güncelleme' adımlarını uygulayın."
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: clasp kur
+        run: npm install -g @google/clasp@3.4.1
+
+      - name: Kodu Apps Script'e gönder
+        run: clasp push --force
+
+      - name: Web uygulaması dağıtımını güncelle
+        run: clasp redeploy "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"
