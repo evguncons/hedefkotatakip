@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Hedef AVM - Şube Kota & Net Peşinat Takip Sistemi</title>
+  <title>Hedef AVM - Şube Gecikme Tahsilat Takip Sistemi</title>
   
   <!-- generated styles:start -->
   <style>
@@ -189,7 +189,7 @@
             </div>
             <p class="text-[11px] sm:text-xs text-slate-500 font-medium truncate flex items-center space-x-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot inline-block"></span>
-              <span>Şube Kota & Net Peşinat Takibi</span>
+              <span>Şube Gecikme Tahsilat Takibi</span>
             </p>
           </div>
         </div>
@@ -233,7 +233,7 @@
               <i class="fa-solid fa-store"></i>
             </div>
             <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Şube Girişi</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1">Kendi şubenizin gerçekleşme oranını görün</p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">Şubenizin gecikme tahsilat oranını görün</p>
           </div>
 
           <form id="branchAuthForm" onsubmit="handleBranchLogin(event)" class="space-y-4 sm:space-y-5 relative">
@@ -339,21 +339,21 @@
             
             <div class="inline-flex items-center space-x-2 px-3 py-1 bg-rose-50 text-rose-600 rounded-full text-xs font-bold border border-rose-200/50">
               <i class="fa-solid fa-chart-pie text-xs"></i>
-              <span>Kota Gerçekleşme Performansı</span>
+              <span>Gecikme Tahsilat Performansı</span>
             </div>
 
             <!-- Devasa Odak Oran Göstergesi -->
             <div class="bg-gradient-to-br from-rose-600 via-rose-600 to-red-700 text-white rounded-3xl p-8 sm:p-10 shadow-glow-red relative overflow-hidden">
               <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-white/10 rounded-full blur-sm pointer-events-none"></div>
               
-              <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-rose-100 block mb-2">GERÇEKLEŞME ORANI</span>
+              <span class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-rose-100 block mb-2">TAHSİLAT ORANI</span>
               
               <div class="flex items-baseline justify-center space-x-1.5 my-2">
                 <span class="text-2xl sm:text-3xl font-bold text-rose-200">%</span>
                 <span id="dashOranVal" class="text-5xl sm:text-6xl font-black tracking-tight">0,00</span>
               </div>
               
-              <p class="text-xs text-rose-100/90 font-medium mt-3">Kotanın yüzde kaçının tamamlandığını gösterir</p>
+              <p class="text-xs text-rose-100/90 font-medium mt-3">Gecikme aramalarıyla tahsil edilen tutarın kotaya oranı</p>
             </div>
 
             <!-- MAĞAZA SIRALAMASI KARTI -->
@@ -503,12 +503,12 @@
           <div class="max-w-md mx-auto">
             <div class="bg-gradient-to-br from-rose-600 via-rose-600 to-red-700 text-white rounded-3xl p-6 sm:p-7 shadow-glow-red text-center relative overflow-hidden">
               <div class="absolute -right-6 -bottom-6 w-28 h-28 bg-white/10 rounded-full blur-sm pointer-events-none"></div>
-              <span class="text-xs font-extrabold uppercase tracking-wider text-rose-100 block mb-1">GENEL GERÇEKLEŞME ORANI</span>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-rose-100 block mb-1">GENEL TAHSİLAT ORANI</span>
               <div class="flex items-baseline justify-center space-x-1 my-1">
                 <span class="text-2xl font-bold text-rose-200">%</span>
                 <span id="totalOranBadge" class="text-4xl sm:text-5xl font-black tracking-tight">0,00</span>
               </div>
-              <p class="text-xs text-rose-100/90 font-medium mt-1">Tüm Şubeler Toplam Oranı</p>
+              <p class="text-xs text-rose-100/90 font-medium mt-1">Tüm şubelerin gecikme tahsilat oranı</p>
             </div>
             <div class="update-stamp" role="status">
               <span class="update-stamp-icon" aria-hidden="true"><i class="fa-solid fa-clock"></i></span>
@@ -547,7 +547,7 @@
             <div class="progress-history">
               <div class="progress-history-heading">
                 <div>
-                  <h4>Gün gün gerçekleşme</h4>
+                  <h4>Gün gün tahsilat oranı</h4>
                   <p>Her günün son yüklemesini inceleyin.</p>
                 </div>
                 <div class="progress-select-field">
@@ -596,7 +596,7 @@
                 <thead>
                   <tr class="bg-slate-100/80 text-slate-600 uppercase font-bold text-[11px] border-b border-slate-200">
                     <th class="px-4 sm:px-6 py-3.5">Mağaza Adı (Detay İçin Tıklayın)</th>
-                    <th class="px-4 sm:px-6 py-3.5 text-center">Gerçekleşme Oranı</th>
+                    <th class="px-4 sm:px-6 py-3.5 text-center">Tahsilat Oranı</th>
                     <th class="px-4 sm:px-6 py-3.5 text-center">Son Giriş Zamanı</th>
                     <th class="px-4 sm:px-6 py-3.5 text-left w-36 sm:w-48">Performans Durumu</th>
                   </tr>
@@ -695,7 +695,7 @@
                 <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
                 Örnek şablonu indir (.xlsx)
               </button>
-              <p class="text-xs text-slate-500">Excel’de kota ve net peşinat alanlarını doldurup dosyayı aşağıdan yükleyin.</p>
+              <p class="text-xs text-slate-500">Excel’de kota ve gecikme tahsilat alanlarını doldurup dosyayı aşağıdan yükleyin.</p>
             </div>
 
             <!-- Sürükle Bırak / Dosya Seçme Alanı -->
@@ -710,7 +710,7 @@
                   <p class="text-xs text-slate-400 mt-1">Sürükleyip bırakabilir veya <span class="text-rose-600 underline font-bold">tıklayarak seçebilirsiniz</span></p>
                 </div>
                 <div class="inline-block px-3 py-1 bg-slate-200/60 text-slate-600 text-[11px] rounded-lg font-medium">
-                  Gerekli Sütunlar: <strong>Mağaza Adı, kota, Net Peşinat Toplam</strong>
+                  Gerekli Sütunlar: <strong>Mağaza Adı, kota, Gecikme Tahsilat Toplam</strong>
                 </div>
               </div>
             </div>
@@ -949,19 +949,19 @@
 
     // Örnek Demo Verisi
     const DEMO_OCTOBER_DATA = [
-      { branch: "PAŞABAHÇE", kota: 2012000, netPesinat: 35537, oran: 1.77 },
-      { branch: "KAVACIK", kota: 4616723, netPesinat: 143759, oran: 3.11 },
-      { branch: "YENİDOĞAN", kota: 4916405, netPesinat: 79274, oran: 1.61 },
-      { branch: "ÇEKMEKÖY", kota: 3322601, netPesinat: 62207, oran: 1.87 },
-      { branch: "SULTANBEYLİ", kota: 2366858, netPesinat: 22347, oran: 0.94 },
-      { branch: "KÖRFEZ", kota: 5732656, netPesinat: 226526, oran: 3.95 },
-      { branch: "İZMİT", kota: 3473792, netPesinat: 47776, oran: 1.38 },
-      { branch: "DERİNCE", kota: 3374798, netPesinat: 41562, oran: 1.23 },
-      { branch: "GÖLCÜK", kota: 6083635, netPesinat: 51285, oran: 0.84 },
-      { branch: "İNEGÖL", kota: 1961882, netPesinat: 27806, oran: 1.42 },
-      { branch: "ÇAYIROVA", kota: 1764794, netPesinat: 35897, oran: 2.03 },
-      { branch: "GEBZE", kota: 1233826, netPesinat: 27198, oran: 2.20 },
-      { branch: "DÜZCE", kota: 4139752, netPesinat: 79018, oran: 1.91 },
+      { branch: "PAŞABAHÇE", kota: 2012000, tahsilat: 35537, oran: 1.77 },
+      { branch: "KAVACIK", kota: 4616723, tahsilat: 143759, oran: 3.11 },
+      { branch: "YENİDOĞAN", kota: 4916405, tahsilat: 79274, oran: 1.61 },
+      { branch: "ÇEKMEKÖY", kota: 3322601, tahsilat: 62207, oran: 1.87 },
+      { branch: "SULTANBEYLİ", kota: 2366858, tahsilat: 22347, oran: 0.94 },
+      { branch: "KÖRFEZ", kota: 5732656, tahsilat: 226526, oran: 3.95 },
+      { branch: "İZMİT", kota: 3473792, tahsilat: 47776, oran: 1.38 },
+      { branch: "DERİNCE", kota: 3374798, tahsilat: 41562, oran: 1.23 },
+      { branch: "GÖLCÜK", kota: 6083635, tahsilat: 51285, oran: 0.84 },
+      { branch: "İNEGÖL", kota: 1961882, tahsilat: 27806, oran: 1.42 },
+      { branch: "ÇAYIROVA", kota: 1764794, tahsilat: 35897, oran: 2.03 },
+      { branch: "GEBZE", kota: 1233826, tahsilat: 27198, oran: 2.20 },
+      { branch: "DÜZCE", kota: 4139752, tahsilat: 79018, oran: 1.91 },
     ];
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -1298,16 +1298,16 @@
           result = await res.json();
         } else {
           await new Promise(r => setTimeout(r, 500));
-          if (password === "Hedefadmin2026.*") {
+          if (password === "demo") { // API_URL boşken yalnızca demo verisi
             const sumKota = DEMO_OCTOBER_DATA.reduce((a, b) => a + b.kota, 0);
-            const sumPesinat = DEMO_OCTOBER_DATA.reduce((a, b) => a + b.netPesinat, 0);
-            const sumOran = Number(((sumPesinat / sumKota) * 100).toFixed(2));
+            const sumTahsilat = DEMO_OCTOBER_DATA.reduce((a, b) => a + b.tahsilat, 0);
+            const sumOran = Number(((sumTahsilat / sumKota) * 100).toFixed(2));
             result = {
               success: true,
               month: getDefaultCurrentMonth(),
               months: [getDefaultCurrentMonth()],
-              branches: DEMO_OCTOBER_DATA.map(d => ({ name: d.branch, kota: d.kota, netPesinat: d.netPesinat, oran: d.oran })),
-              totals: { name: "GENEL TOPLAM", kota: sumKota, netPesinat: sumPesinat, oran: sumOran },
+              branches: DEMO_OCTOBER_DATA.map(d => ({ name: d.branch, kota: d.kota, tahsilat: d.tahsilat, oran: d.oran })),
+              totals: { name: "GENEL TOPLAM", kota: sumKota, tahsilat: sumTahsilat, oran: sumOran },
               passwords: DEMO_OCTOBER_DATA.map(d => ({ branch: d.branch, password: "" })),
               logs: [],
               lastLogins: {}
@@ -2030,14 +2030,14 @@
       try {
         const XLSX = await loadSpreadsheetLibrary();
         const rows = [
-          ["Mağaza Adı", "kota", "Net Peşinat Toplam"],
+          ["Mağaza Adı", "kota", "Gecikme Tahsilat Toplam"],
           ...OFFICIAL_HEDEF_BRANCHES.map(branch => [branch, null, null])
         ];
         const worksheet = XLSX.utils.aoa_to_sheet(rows);
         worksheet["!cols"] = [{ wch: 22 }, { wch: 16 }, { wch: 23 }];
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Şube Kota");
-        XLSX.writeFile(workbook, "Hedef_AVM_Kota_Sablonu.xlsx");
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Gecikme Tahsilat");
+        XLSX.writeFile(workbook, "Hedef_AVM_Gecikme_Tahsilat_Sablonu.xlsx");
       } catch (err) {
         showToast("Şablon indirilemedi: " + err.message, "error");
       } finally {
@@ -2061,18 +2061,19 @@
             return;
           }
 
-          const headers = json[0].map(h => (h || "").toString().toLowerCase().trim());
-          let branchCol = -1, kotaCol = -1, pesinatCol = -1;
+          const headers = json[0].map(h => (h || "").toString().toLocaleLowerCase("tr-TR").trim());
+          let branchCol = -1, kotaCol = -1, tahsilatCol = -1;
 
           headers.forEach((h, idx) => {
             if (h.includes("mağaza") || h.includes("sube") || h.includes("şube") || h.includes("magaza")) branchCol = idx;
-            if (h.includes("kota")) kotaCol = idx;
-            if (h.includes("peşinat") || h.includes("pesinat") || h.includes("net")) pesinatCol = idx;
+            if (h.includes("kota")) { if (kotaCol === -1) kotaCol = idx; return; }
+            // "Gecikme Tahsilat Toplam"; eski "Net Peşinat Toplam" dosyaları da okunur.
+            if (tahsilatCol === -1 && (h.includes("tahsilat") || h.includes("gecikme") || h.includes("peşinat") || h.includes("pesinat"))) tahsilatCol = idx;
           });
 
           if (branchCol === -1) branchCol = 0;
           if (kotaCol === -1) kotaCol = 1;
-          if (pesinatCol === -1) pesinatCol = 2;
+          if (tahsilatCol === -1) tahsilatCol = 2;
 
           pendingUploadRows = [];
           for (let i = 1; i < json.length; i++) {
@@ -2081,10 +2082,10 @@
             if (!branch || branch === "TOPLAM" || branch === "GENEL TOPLAM") continue;
 
             const kota = parseNumericLocal(row[kotaCol]);
-            const pesinat = parseNumericLocal(row[pesinatCol]);
-            const oran = kota > 0 ? Number(((pesinat / kota) * 100).toFixed(2)) : 0;
+            const tahsilat = parseNumericLocal(row[tahsilatCol]);
+            const oran = kota > 0 ? Number(((tahsilat / kota) * 100).toFixed(2)) : 0;
 
-            pendingUploadRows.push({ branch, kota, pesinat, oran });
+            pendingUploadRows.push({ branch, kota, tahsilat, oran });
           }
 
           if (pendingUploadRows.length === 0) {
@@ -2273,7 +2274,7 @@
         const XLSX = await loadSpreadsheetLibrary();
         const table = document.getElementById("mainAdminTable");
         const wb = XLSX.utils.table_to_book(table, { sheet: currentAdminMonth });
-        XLSX.writeFile(wb, `Hedef_AVM_Kota_${currentAdminMonth.replace(/\s+/g, '_')}.xlsx`);
+        XLSX.writeFile(wb, `Hedef_AVM_Gecikme_Tahsilat_${currentAdminMonth.replace(/\s+/g, '_')}.xlsx`);
       } catch (err) {
         showToast("Excel dışa aktarma hatası: " + err.message, "error");
       }
