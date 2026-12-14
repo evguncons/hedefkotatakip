@@ -11,6 +11,11 @@ const SPREADSHEET_ID = "1m9w7GNPNjC5unWbxkt2xYS9V_COkDDEjy8aNwsD5PkM";
 const SETTINGS_SHEET_NAME = "SİSTEM_AYARLAR";
 const LOGS_SHEET_NAME = "GİRİŞ_LOGLARI";
 const PROGRESS_SHEET_NAME = "_GÜNLÜK_İLERLEME";
+// Verilerin girildiği Google Sheets'in kimliği Script Properties'te tutulur: depo herkese açık olduğu
+// için bağlantı koda yazılmaz, yönetici panelindeki "Sheets" bölümünden kaydedilir.
+const SOURCE_ID_PROPERTY = "SOURCE_SPREADSHEET_ID";
+const SOURCE_SHEET_NAME = "Sonuç";
+const MONTH_NAMES = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
 const MONTH_SHEET_HEADER = ["Mağaza Adı", "Gecikmiş Bakiye", "Yapılan Tahsilat", "Oran"];
 
 
@@ -201,6 +206,7 @@ function doPost(e) {
         return createJsonResponse({ success: false, error: "Girdiğiniz şube şifresi hatalıdır." });
       }
 
+      syncFromSource(ss);
       const allBranches = getAllBranchesDataForMonth(ss, month).branches;
       const norm = (s) => s.trim().replace(/İ/g, "i").replace(/I/g, "ı").toLocaleLowerCase("tr-TR");
       const target = norm(branchName);
@@ -234,6 +240,7 @@ function doPost(e) {
       }
 
       const month = (payload.month || getCurrentMonthYearStr()).toString().trim();
+      const source = syncFromSource(ss);
       const monthData = getAllBranchesDataForMonth(ss, month);
       const logsData = getBranchLoginLogs(ss);
       const passwords = getAllBranchPasswords(ss);
@@ -246,6 +253,7 @@ function doPost(e) {
         branches: monthData.branches,
         totals: monthData.totals,
         progress: getDailyProgress(ss, month),
+        source: source,
         passwords: passwords,
         logs: logsData.logs,
         lastLogins: logsData.lastLogins
@@ -285,6 +293,7 @@ function doPost(e) {
       }
 
       const month = (payload.month || getCurrentMonthYearStr()).toString().trim();
+      const source = syncFromSource(ss);
       const monthData = getAllBranchesDataForMonth(ss, month);
       const logsData = getBranchLoginLogs(ss);
       const passwords = getAllBranchPasswords(ss);
@@ -296,33 +305,28 @@ function doPost(e) {
         branches: monthData.branches,
         totals: monthData.totals,
         progress: getDailyProgress(ss, month),
+        source: source,
         passwords: passwords,
         logs: logsData.logs,
         lastLogins: logsData.lastLogins
       });
     }
 
-    // 4. EXCEL/CSV YÜKLEME
-    if (action === "uploadData") {
+    // 4. VERİLERİN OKUNACAĞI GOOGLE SHEETS'İ BAĞLA
+    if (action === "connectSource") {
       if (!verifyAdminPassword(ss, adminPass)) {
         return createJsonResponse({ success: false, error: "Yetkisiz erişim. Yönetici şifresi geçersiz." });
       }
 
-      const month = (payload.month || getCurrentMonthYearStr()).toString().trim();
-      const rows = payload.rows;
-
-      if (!rows || !Array.isArray(rows) || rows.length === 0) {
-        return createJsonResponse({ success: false, error: "Yüklenecek geçerli satır verisi bulunamadı." });
+      const id = extractSpreadsheetId(payload.url);
+      if (!id) {
+        return createJsonResponse({ success: false, error: "Geçerli bir Google Sheets bağlantısı yapıştırın." });
       }
-
-      const savedCount = saveUploadedRowsWithProgress(ss, month, rows);
+      readSource(id); // Okunamayan bir dosya kaydedilmez; hata mesajı kullanıcıya döner.
+      PropertiesService.getScriptProperties().setProperty(SOURCE_ID_PROPERTY, id);
+      const source = syncFromSource(ss);
       invalidateStartupMetadata();
-      return createJsonResponse({
-        success: true,
-        message: month + " dönemi için " + savedCount + " adet şube verisi başarıyla kaydedildi.",
-        month: month,
-        count: savedCount
-      });
+      return createJsonResponse({ success: true, source: source });
     }
 
     // 5. ŞUBE ŞİFRELERİNİ LİSTELE (SİSTEM_AYARLAR sayfasından çeker)
@@ -679,8 +683,112 @@ function saveUploadedRowsToMonthSheet(ss, monthName, rows) {
   return formattedRows.length;
 }
 
+function extractSpreadsheetId(url) {
+  const text = (url || "").toString().trim();
+  const match = text.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/) || text.match(/^([a-zA-Z0-9_-]{20,})$/);
+  return match ? match[1] : "";
+}
+
+/**
+ * "Taksit Analiz Kümülasyonu" taslağındaki Sonuç sayfasını okur.
+ * Eksik veya hatalı hücre varsa hata fırlatır; böylece yarım veri şubelere yansımaz.
+ */
+function readSource(id) {
+  let book;
+  try {
+    book = SpreadsheetApp.openById(id);
+  } catch (e) {
+    throw new Error("Google Sheets dosyası açılamadı. Dosyanın, sistemi çalıştıran Google hesabıyla paylaşıldığını kontrol edin.");
+  }
+  const sheet = getSheetSafe(book, SOURCE_SHEET_NAME);
+  if (!sheet) throw new Error("Dosyada \"" + SOURCE_SHEET_NAME + "\" sayfası bulunamadı.");
+
+  const table = sheet.getDataRange().getValues();
+  const clean = c => (c === null || c === undefined ? "" : c).toString().replace(/İ/g, "i").replace(/I/g, "ı").toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
+  let headerRow = -1, kotaCol = -1, tahsilatCol = -1;
+  for (let i = 0; i < Math.min(table.length, 10) && headerRow === -1; i++) {
+    const headers = table[i].map(clean);
+    kotaCol = headers.findIndex(h => h.includes("gecikmiş bakiye"));
+    tahsilatCol = headers.findIndex(isCollectionHeader);
+    if (kotaCol !== -1 && tahsilatCol !== -1) headerRow = i;
+  }
+  if (headerRow === -1) throw new Error("\"Gecikmiş Bakiye\" ve \"YAPILAN TAHSİLAT\" sütunları bulunamadı.");
+
+  const title = table.slice(0, headerRow + 1).map(row => row.join(" ")).join(" ").toLocaleUpperCase("tr-TR");
+  const period = title.match(new RegExp("(" + MONTH_NAMES.join("|") + ")\\s+(20\\d{2})"));
+  if (!period) throw new Error("A1 başlığında dönem bulunamadı. Örnek: ARALIK 2026 GECİKME TAHSİL HEDEFİ");
+
+  const rows = [];
+  table.slice(headerRow + 1).forEach(row => {
+    const branch = (row[0] || "").toString().trim().toLocaleUpperCase("tr-TR");
+    if (!isRealBranch(branch) || row[kotaCol] === "") return;
+    const kota = readAmount(row[kotaCol]);
+    const tahsilat = readAmount(row[tahsilatCol]);
+    if (kota === null || tahsilat === null) throw new Error(branch + " satırındaki tutar okunamadı.");
+    if (kota <= 0) return;
+    if (rows.some(r => r.branch === branch)) throw new Error(branch + " şubesi birden fazla satırda yazıyor.");
+    rows.push({ branch: branch, kota: kota, tahsilat: tahsilat });
+  });
+  if (!rows.length) throw new Error("Gecikmiş bakiyesi dolu şube satırı bulunamadı.");
+
+  return { month: period[1] + " " + period[2], rows: rows, url: book.getUrl(), name: book.getName() };
+}
+
+// Sayı değilse (boş hücre, #REF! gibi formül hatası, yazı) null döner.
+function readAmount(value) {
+  if (typeof value === "number") return isFinite(value) ? value : null;
+  const text = (value || "").toString().trim();
+  return /^-?[\d.,\s]+(₺|TL)?$/i.test(text) && /\d/.test(text) ? parseNumeric(text) : null;
+}
+
+/**
+ * Bağlı Sheets'i okur; tutarlar değiştiyse dönem sayfasını ve günlük geçmişi günceller.
+ * Okuma başarısız olursa son sağlam veri görünmeye devam eder, hata yönetici paneline döner.
+ */
+function syncFromSource(ss) {
+  const id = PropertiesService.getScriptProperties().getProperty(SOURCE_ID_PROPERTY);
+  if (!id) return { connected: false };
+  const result = { connected: true, url: "https://docs.google.com/spreadsheets/d/" + id + "/edit" };
+  try {
+    const source = readSource(id);
+    result.url = source.url;
+    result.name = source.name;
+    result.month = source.month;
+    result.branchCount = source.rows.length;
+    if (!sourceMatchesMonthSheet(ss, source)) {
+      saveUploadedRowsWithProgress(ss, source.month, source.rows);
+      invalidateStartupMetadata();
+    }
+  } catch (err) {
+    result.error = err.message || err.toString();
+  }
+  return result;
+}
+
+function sourceMatchesMonthSheet(ss, source) {
+  const sheet = getSheetSafe(ss, source.month);
+  if (!sheet || sheet.getLastRow() !== source.rows.length + 1) return false;
+  const saved = sheet.getRange(2, 1, source.rows.length, 3).getValues();
+  const same = (a, b) => Math.abs(parseNumeric(a) - b) < 0.005;
+  return source.rows.every((row, i) =>
+    saved[i][0] === row.branch && same(saved[i][1], row.kota) && same(saved[i][2], row.tahsilat));
+}
+
+// Aynı günün önceki kaydını siler; geçmişte her gün için son durum kalır.
+function removeEarlierSnapshotOfDay(sheet, firstRow, day, month) {
+  if (firstRow <= 2) return;
+  const above = sheet.getRange(2, 2, firstRow - 2, 2).getValues();
+  let count = 0;
+  while (count < above.length) {
+    const row = above[above.length - 1 - count];
+    if (String(row[0]) !== day || row[1] !== month) break;
+    count++;
+  }
+  if (count) sheet.deleteRows(firstRow - count, count);
+}
+
 function startupCacheKey() {
-  return "startup-metadata-v1:" + getCurrentMonthYearStr();
+  return "startup-metadata-v2:" + getCurrentMonthYearStr();
 }
 
 function ensureProgressSheet(ss) {
@@ -730,6 +838,11 @@ function saveUploadedRowsWithProgress(ss, month, rows) {
     range.setNumberFormat("@");
     range.setValues(historyRows);
     SpreadsheetApp.flush();
+    try {
+      removeEarlierSnapshotOfDay(progressSheet, firstProgressRow, day, month);
+    } catch (cleanupErr) {
+      Logger.log("Eski günlük kayıt silinemedi: " + cleanupErr.message);
+    }
     return savedCount;
   } catch (err) {
     // Geçmiş yazılamazsa kullanıcıya başarısız bildirilen yüklemeyi geri al.
@@ -789,12 +902,15 @@ function getStartupMetadata() {
 
   const ss = getSpreadsheet();
   ensureSystemSheets(ss);
+  const source = syncFromSource(ss);
   const sheets = ss.getSheets();
   const months = getAvailableMonths(ss, sheets);
   const data = {
     success: true,
     branches: getUniqueBranches(ss, sheets, months),
     months: months,
+    // Yeni ay başladığında Sheets hâlâ önceki dönemdeyse o dönem açılır.
+    activeMonth: source.month || getCurrentMonthYearStr(),
     currentMonth: getCurrentMonthYearStr()
   };
   const serialized = JSON.stringify(data);

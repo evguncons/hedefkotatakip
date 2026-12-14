@@ -8,28 +8,31 @@ Mağazalara gecikme aramaları yaptırılır; her şubenin **gecikme tahsilatın
 - **Yönetici paneli:**
   - Tüm şubelerin tahsilat oranları, son giriş zamanları ve günlük ilerleme geçmişi.
   - Şube giriş logları (Google Sheets'te `GİRİŞ_LOGLARI` sayfası).
-  - Excel / CSV yükleme: veriler dosyada yazan dönemin sayfasına (ör. `ARALIK 2026`) yazılır ve oranlar hesaplanır.
+  - Google Sheets bağlantısı: veriler bağlı dosyadan kendiliğinden okunur, elle yükleme yoktur.
   - Şube şifrelerini ve yönetici şifresini değiştirme.
 
-## Excel formatı
+## Google Sheets bağlantısı
 
-"Taksit Analiz Kümülasyonu" dosyası olduğu gibi yüklenir. `Sonuç` sayfasından okunanlar:
+Veriler "Taksit Analiz Kümülasyonu" taslağındaki Google Sheets dosyasından okunur. Bağlantı, yönetici panelinin **Sheets** bölümüne bir kez yapıştırılır. Depo herkese açık olduğu için bağlantı kodda değil, Apps Script'in Script Properties alanında (`SOURCE_SPREADSHEET_ID`) tutulur. Dosya, web uygulamasını çalıştıran Google hesabının erişimine açık olmalıdır.
+
+`Sonuç` sayfasından okunanlar:
 
 | Alan | Kaynak |
 |---|---|
-| Dönem | Başlık satırı, ör. `ARALIK 2026 GECİKME TAHSİL HEDEFİ`. Dönem yazmıyorsa içinde bulunulan ay. |
+| Dönem | A1 başlığı, ör. `ARALIK 2026 GECİKME TAHSİL HEDEFİ` (zorunlu) |
 | Şube | İlk sütun (`GENEL TOPLAM` satırı atlanır) |
 | Gecikmiş bakiye | `Gecikmiş Bakiye` |
 | Tahsilat | `YAPILAN TAHSİLAT` |
 
-`Veri` sayfası yalnızca Excel formüllerinin kaynağıdır; sistem onu okumaz. Formül sonuçlarının güncel olması için dosya Excel'de kaydedilmiş olmalıdır. Hedef sütunları (%65–%90) okunmaz.
-
-Yönetici panelindeki "Örnek şablonu indir" düğmesi aynı düzende boş dosya verir. Eski `kota` / `Net Peşinat Toplam` başlıklı dosyalar ve sayfalar da okunur.
+- Sheets her şube girişinde ve panel açıkken dakikada bir okunur. Sistem dosyaya yazmaz, yalnızca okur.
+- Tutarlar değiştiyse sistem tablosundaki dönem sayfası ve günlük geçmiş güncellenir. Geçmişte her günün son durumu kalır; değişiklik, sistem onu ilk okuduğu günün kaydına girer.
+- Bir hücre okunamazsa (ör. `#REF!`) son sağlam veri gösterilmeye devam eder ve panelde uyarı çıkar.
+- Yeni aya geçmek için A1 başlığını değiştirmek yeterlidir; önceki dönem panelde kalır.
 
 ## Proje yapısı
 
 - `index.html`: Arayüz. Streamlit (`app (3).py`) bu dosyayı gösterir.
-- `apps-script/Code.gs`, `apps-script/appsscript.json`: Google Apps Script backend'i (Sheets'e yazar, web uygulaması olarak API sunar).
+- `apps-script/Code.gs`, `apps-script/appsscript.json`: Google Apps Script backend'i (bağlı Sheets'i okur, web uygulaması olarak API sunar).
 - `.clasp.json`: Apps Script proje kimliği (`hedef kota takip`).
 - `.github/workflows/apps-script-deploy.yml`: Otomatik Apps Script güncellemesi.
 
@@ -60,4 +63,4 @@ Depo herkese açık olduğu için şifreler kodda tutulmaz:
 
 Arayüz sınıflarını veya Tailwind temasını değiştirdikten sonra `npm ci` ve `npm run build` çalıştırın. Derleme, CSS'yi `index.html` içine yazar.
 
-Şube ve dönem listeleri 60 saniye önbellekte kalır. Uygulama içinden veri yükleme veya şube şifresi kaydetme listeyi yeniler; doğrudan Google Sheets'te yapılan değişiklikler bir dakika içinde görünür.
+Şube ve dönem listeleri 60 saniye önbellekte kalır. Şube şifresi kaydetme veya Sheets'ten yeni veri gelmesi listeyi yeniler.
