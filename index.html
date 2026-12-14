@@ -353,7 +353,7 @@
                 <span id="dashOranVal" class="text-5xl sm:text-6xl font-black tracking-tight">0,00</span>
               </div>
               
-              <p class="text-xs text-rose-100/90 font-medium mt-3">Gecikme aramalarıyla tahsil edilen tutarın kotaya oranı</p>
+              <p class="text-xs text-rose-100/90 font-medium mt-3">Gecikme aramalarıyla tahsil edilen tutarın gecikmiş bakiyeye oranı</p>
             </div>
 
             <!-- MAĞAZA SIRALAMASI KARTI -->
@@ -686,7 +686,7 @@
             <div>
               <h3 class="text-lg sm:text-xl font-black text-slate-900 tracking-tight">Excel Dosyası Yükle & Sayfaya Aktar</h3>
               <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                Yüklediğiniz Excel tablosundaki veriler doğrudan güncel ayın sayfasına otomatik işlenir ve tüm şubelere canlı yayınlanır.
+                Yüklediğiniz Excel tablosundaki veriler, dosyada yazan dönemin sayfasına işlenir ve tüm şubelere canlı yayınlanır.
               </p>
             </div>
 
@@ -695,7 +695,7 @@
                 <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
                 Örnek şablonu indir (.xlsx)
               </button>
-              <p class="text-xs text-slate-500">Excel’de kota ve gecikme tahsilat alanlarını doldurup dosyayı aşağıdan yükleyin.</p>
+              <p class="text-xs text-slate-500">“Taksit Analiz Kümülasyonu” dosyanızı olduğu gibi yükleyebilirsiniz. Dönem, Sonuç sayfasının başlığından okunur.</p>
             </div>
 
             <!-- Sürükle Bırak / Dosya Seçme Alanı -->
@@ -710,7 +710,7 @@
                   <p class="text-xs text-slate-400 mt-1">Sürükleyip bırakabilir veya <span class="text-rose-600 underline font-bold">tıklayarak seçebilirsiniz</span></p>
                 </div>
                 <div class="inline-block px-3 py-1 bg-slate-200/60 text-slate-600 text-[11px] rounded-lg font-medium">
-                  Gerekli Sütunlar: <strong>Mağaza Adı, kota, Gecikme Tahsilat Toplam</strong>
+                  Gerekli Sütunlar: <strong>Mağaza, Gecikmiş Bakiye, Yapılan Tahsilat</strong>
                 </div>
               </div>
             </div>
@@ -727,6 +727,8 @@
                 </div>
                 <button onclick="clearSelectedFile()" class="text-xs font-bold text-rose-600 hover:underline flex-shrink-0 ml-2">Değiştir</button>
               </div>
+
+              <p id="previewPeriodNotice" role="status" class="hidden text-sm font-bold text-rose-700"></p>
 
               <!-- Önizleme Tablosu -->
               <div class="max-h-56 overflow-y-auto border border-slate-200 rounded-2xl custom-scrollbar">
@@ -944,6 +946,7 @@
     let currentAdminLastLogins = {};
     let currentBranchSession = null;
     let pendingUploadRows = [];
+    let pendingUploadMonth = "";
     let isSortedAsc = false;
     let allLoadedPasswords = [];
 
@@ -1464,7 +1467,7 @@
 
       const list = (branches || []).filter(b => isRealBranch(b.name || b.branch));
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 font-semibold">Bu döneme ait kota verisi bulunamadı.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 font-semibold">Bu döneme ait tahsilat verisi bulunamadı.</td></tr>`;
         return;
       }
 
@@ -2000,6 +2003,7 @@
     function handleFileSelect(e) {
       if (e.target.files && e.target.files.length > 0) {
         processExcelFile(e.target.files[0]);
+        e.target.value = ""; // Aynı dosya düzeltilip yeniden seçilebilsin.
       }
     }
 
@@ -2025,18 +2029,85 @@
       return spreadsheetLibraryPromise;
     }
 
+    const MONTH_NAMES = ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"];
+
+    // "Taksit Analiz Kümülasyonu" düzeninde, formülleri hazır boş dosya üretir.
+    function buildTemplateWorkbook(XLSX, period) {
+      const monthName = period.split(" ")[0];
+      const monthNo = MONTH_NAMES.indexOf(monthName) + 1;
+      const result = XLSX.utils.aoa_to_sheet([[
+        `${period} GECİKME TAHSİL HEDEFİ`, "Gecikmiş Bakiye", 0.65, 0.7, 0.8, 0.9,
+        `${monthName} SONU GECİKME TUTARI`, "YAPILAN TAHSİLAT", "GERÇEKLEŞEN TAHSİLAT ORANI"
+      ]]);
+      const last = OFFICIAL_HEDEF_BRANCHES.length + 1;
+      const formula = (f, z = "#,##0.00") => ({ t: "n", v: 0, f, z });
+      const rowCells = (r, balance, lateAmount) => [
+        balance, ...["C", "D", "E", "F"].map(c => formula(`B${r}*${c}$1`)),
+        lateAmount, formula(`B${r}-G${r}`), formula(`IF(B${r}>0,H${r}/B${r},0)`, "0.00%")
+      ];
+      const rows = OFFICIAL_HEDEF_BRANCHES.map((branch, i) => {
+        const r = i + 2;
+        return [branch, ...rowCells(r, null, formula(
+          `SUMIF(Veri!A:A,A${r},Veri!G:G)-SUMIFS(Veri!G:G,Veri!A:A,A${r},Veri!B:B,"${monthNo}")`
+        ))];
+      });
+      rows.push(["GENEL TOPLAM", ...rowCells(last + 1, formula(`SUM(B2:B${last})`), formula(`SUM(G2:G${last})`))]);
+      XLSX.utils.sheet_add_aoa(result, rows, { origin: "A2" });
+      ["C1", "D1", "E1", "F1"].forEach(ref => { result[ref].z = "0%"; });
+      result["!cols"] = [36, 18, 16, 16, 16, 16, 30, 20, 30].map(wch => ({ wch }));
+
+      const source = XLSX.utils.aoa_to_sheet([
+        [null, null, "Genel Toplam"],
+        ["Mağaza", "Ay", "Taksit Tutarı", "Ödenmiş Tutar", "İptal Edilen Tutar", "Taksit Bakiyesi", "Geciken Tutar", "Müşteri Adedi"]
+      ]);
+      source["!cols"] = Array(8).fill({ wch: 18 });
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, result, "Sonuç");
+      XLSX.utils.book_append_sheet(workbook, source, "Veri");
+      return workbook;
+    }
+
+    // Şube, gecikmiş bakiye ve yapılan tahsilat sütunlarını içeren sayfayı bulup okur.
+    // Eski "kota" / "Net Peşinat Toplam" başlıklı dosyalar da aynı yoldan geçer.
+    function parseUploadWorkbook(XLSX, workbook) {
+      for (const sheetName of workbook.SheetNames) {
+        const table = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: null });
+        for (let h = 0; h < Math.min(table.length, 10); h++) {
+          const headers = table[h].map(c => (c ?? "").toString().toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim());
+          const kotaCol = headers.findIndex(c => c.includes("gecikmiş bakiye") || c.includes("kota"));
+          const tahsilatCol = headers.findIndex((c, i) => i !== kotaCol && /tahsilat|peşinat|pesinat/.test(c) && !/oran|hedef/.test(c));
+          if (kotaCol === -1 || tahsilatCol === -1) continue;
+          const branchCol = Math.max(0, headers.findIndex(c => /mağaza|magaza|şube|sube/.test(c)));
+
+          const rows = [];
+          const missing = [];
+          table.slice(h + 1).forEach(row => {
+            const branch = (row[branchCol] ?? "").toString().trim().toLocaleUpperCase("tr-TR");
+            const kota = parseNumericLocal(row[kotaCol]);
+            if (!isRealBranch(branch) || kota <= 0) return;
+            if (row[tahsilatCol] === null || row[tahsilatCol] === "") { missing.push(branch); return; }
+            const tahsilat = parseNumericLocal(row[tahsilatCol]);
+            rows.push({ branch, kota, tahsilat, oran: Number(((tahsilat / kota) * 100).toFixed(2)) });
+          });
+          if (missing.length) {
+            throw new Error(`Yapılan tahsilat değeri okunamadı: ${missing.join(", ")}. Dosyayı Excel'de açıp kaydedin ve tekrar yükleyin.`);
+          }
+          if (!rows.length) throw new Error("Gecikmiş bakiyesi dolu şube satırı bulunamadı.");
+
+          const title = table.slice(0, h + 1).flat().filter(Boolean).join(" ").toLocaleUpperCase("tr-TR");
+          const period = title.match(new RegExp(`(${MONTH_NAMES.join("|")})\\s+(20\\d{2})`));
+          return { rows, month: period ? `${period[1]} ${period[2]}` : null };
+        }
+      }
+      throw new Error("“Gecikmiş Bakiye” ve “Yapılan Tahsilat” sütunları bulunamadı.");
+    }
+
     async function downloadExcelTemplate(button) {
       button.disabled = true;
       try {
         const XLSX = await loadSpreadsheetLibrary();
-        const rows = [
-          ["Mağaza Adı", "kota", "Gecikme Tahsilat Toplam"],
-          ...OFFICIAL_HEDEF_BRANCHES.map(branch => [branch, null, null])
-        ];
-        const worksheet = XLSX.utils.aoa_to_sheet(rows);
-        worksheet["!cols"] = [{ wch: 22 }, { wch: 16 }, { wch: 23 }];
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Gecikme Tahsilat");
+        const workbook = buildTemplateWorkbook(XLSX, getDefaultCurrentMonth());
         XLSX.writeFile(workbook, "Hedef_AVM_Gecikme_Tahsilat_Sablonu.xlsx");
       } catch (err) {
         showToast("Şablon indirilemedi: " + err.message, "error");
@@ -2047,54 +2118,26 @@
 
     function processExcelFile(file) {
       const reader = new FileReader();
+      pendingUploadRows = [];
+      document.getElementById("uploadPreviewSection").classList.add("hidden");
       reader.onload = async function(e) {
         try {
           const XLSX = await loadSpreadsheetLibrary();
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheetName = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheetName];
-          const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-          if (!json || json.length < 2) {
-            showToast("Dosya boş veya uygun formatta değil!", "error");
-            return;
-          }
-
-          const headers = json[0].map(h => (h || "").toString().toLocaleLowerCase("tr-TR").trim());
-          let branchCol = -1, kotaCol = -1, tahsilatCol = -1;
-
-          headers.forEach((h, idx) => {
-            if (h.includes("mağaza") || h.includes("sube") || h.includes("şube") || h.includes("magaza")) branchCol = idx;
-            if (h.includes("kota")) { if (kotaCol === -1) kotaCol = idx; return; }
-            // "Gecikme Tahsilat Toplam"; eski "Net Peşinat Toplam" dosyaları da okunur.
-            if (tahsilatCol === -1 && (h.includes("tahsilat") || h.includes("gecikme") || h.includes("peşinat") || h.includes("pesinat"))) tahsilatCol = idx;
-          });
-
-          if (branchCol === -1) branchCol = 0;
-          if (kotaCol === -1) kotaCol = 1;
-          if (tahsilatCol === -1) tahsilatCol = 2;
-
-          pendingUploadRows = [];
-          for (let i = 1; i < json.length; i++) {
-            const row = json[i];
-            const branch = (row[branchCol] || "").toString().trim().toLocaleUpperCase('tr-TR');
-            if (!branch || branch === "TOPLAM" || branch === "GENEL TOPLAM") continue;
-
-            const kota = parseNumericLocal(row[kotaCol]);
-            const tahsilat = parseNumericLocal(row[tahsilatCol]);
-            const oran = kota > 0 ? Number(((tahsilat / kota) * 100).toFixed(2)) : 0;
-
-            pendingUploadRows.push({ branch, kota, tahsilat, oran });
-          }
-
-          if (pendingUploadRows.length === 0) {
-            showToast("Geçerli şube satırı bulunamadı!", "error");
-            return;
-          }
+          const parsed = parseUploadWorkbook(XLSX, workbook);
+          pendingUploadRows = parsed.rows;
+          pendingUploadMonth = parsed.month || getDefaultCurrentMonth();
 
           document.getElementById("previewFileName").textContent = file.name;
-          document.getElementById("previewRowCount").textContent = `${pendingUploadRows.length} şube başarıyla tespit edildi`;
+          const sum = key => pendingUploadRows.reduce((total, r) => total + r[key], 0);
+          document.getElementById("previewRowCount").textContent =
+            `${pendingUploadMonth} dönemi · ${pendingUploadRows.length} şube · Genel oran %${formatPercent(sum("tahsilat") / sum("kota") * 100)}`;
+          const otherPeriod = pendingUploadMonth !== getDefaultCurrentMonth();
+          const periodNotice = document.getElementById("previewPeriodNotice");
+          periodNotice.classList.toggle("hidden", !otherPeriod);
+          periodNotice.textContent = otherPeriod
+            ? `Bu dosya içinde bulunduğumuz aya değil, ${pendingUploadMonth} dönemine yazılacak. Dönem yanlışsa Sonuç sayfasının A1 başlığını düzeltin.` : "";
           
           const tbody = document.getElementById("previewTableBody");
           tbody.innerHTML = "";
@@ -2131,7 +2174,7 @@
         return;
       }
 
-      const targetMonth = getDefaultCurrentMonth();
+      const targetMonth = pendingUploadMonth;
       const btnText = document.getElementById("btnSendText");
       const spinner = document.getElementById("uploadSpinner");
 
@@ -2255,7 +2298,7 @@
       toast.className = `${bg} px-4 py-3 rounded-2xl shadow-2xl flex items-center space-x-3 text-xs font-bold pointer-events-auto transform transition duration-300 translate-y-2 opacity-0 border border-white/10`;
       toast.innerHTML = `
         <i class="fa-solid ${icon} text-base flex-shrink-0"></i>
-        <span class="truncate">${message}</span>
+        <span>${message}</span>
       `;
 
       container.appendChild(toast);

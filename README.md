@@ -1,6 +1,6 @@
 # Hedef AVM - Şube Gecikme Tahsilat Takip Sistemi
 
-Mağazalara gecikme aramaları yaptırılır; her şubenin **gecikme tahsilatının kotaya oranı** (`Gecikme Tahsilat Toplam / kota × 100`) bu sistemde takip edilir. Şubeler yalnızca kendi oranlarını ve sıralarını görür, TL tutarları gösterilmez.
+Mağazalara gecikme aramaları yaptırılır; her şubenin **gecikme tahsilatının gecikmiş bakiyeye oranı** (`Yapılan Tahsilat / Gecikmiş Bakiye × 100`) bu sistemde takip edilir. Şubeler yalnızca kendi oranlarını ve sıralarını görür, TL tutarları gösterilmez.
 
 ## Özellikler
 
@@ -8,16 +8,23 @@ Mağazalara gecikme aramaları yaptırılır; her şubenin **gecikme tahsilatın
 - **Yönetici paneli:**
   - Tüm şubelerin tahsilat oranları, son giriş zamanları ve günlük ilerleme geçmişi.
   - Şube giriş logları (Google Sheets'te `GİRİŞ_LOGLARI` sayfası).
-  - Excel / CSV yükleme: dosya, seçili dönemin sayfasına (ör. `ARALIK 2026`) yazılır ve oranlar hesaplanır.
+  - Excel / CSV yükleme: veriler dosyada yazan dönemin sayfasına (ör. `ARALIK 2026`) yazılır ve oranlar hesaplanır.
   - Şube şifrelerini ve yönetici şifresini değiştirme.
 
 ## Excel formatı
 
-| Mağaza Adı | kota | Gecikme Tahsilat Toplam |
-|---|---|---|
-| PAŞABAHÇE | 2012000 | 35537 |
+"Taksit Analiz Kümülasyonu" dosyası olduğu gibi yüklenir. `Sonuç` sayfasından okunanlar:
 
-Yönetici panelindeki "Örnek şablonu indir" düğmesi bu şablonu verir. Eski `Net Peşinat Toplam` başlıklı dosyalar ve sayfalar da okunmaya devam eder.
+| Alan | Kaynak |
+|---|---|
+| Dönem | Başlık satırı, ör. `ARALIK 2026 GECİKME TAHSİL HEDEFİ`. Dönem yazmıyorsa içinde bulunulan ay. |
+| Şube | İlk sütun (`GENEL TOPLAM` satırı atlanır) |
+| Gecikmiş bakiye | `Gecikmiş Bakiye` |
+| Tahsilat | `YAPILAN TAHSİLAT` |
+
+`Veri` sayfası yalnızca Excel formüllerinin kaynağıdır; sistem onu okumaz. Formül sonuçlarının güncel olması için dosya Excel'de kaydedilmiş olmalıdır. Hedef sütunları (%65–%90) okunmaz.
+
+Yönetici panelindeki "Örnek şablonu indir" düğmesi aynı düzende boş dosya verir. Eski `kota` / `Net Peşinat Toplam` başlıklı dosyalar ve sayfalar da okunur.
 
 ## Proje yapısı
 

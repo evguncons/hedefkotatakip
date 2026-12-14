@@ -1,6 +1,6 @@
 /**
- * HEDEF AVM - ŞUBE KOTA VE GECİKME TAHSİLAT TAKİP SİSTEMİ
- * Mağazaların gecikme aramalarıyla tahsil ettiği tutarın kotaya oranını takip eder.
+ * HEDEF AVM - ŞUBE GECİKME TAHSİLAT TAKİP SİSTEMİ
+ * Oran = Yapılan Tahsilat / Gecikmiş Bakiye. Kodda "kota" adı gecikmiş bakiyeyi ifade eder.
  * Google Apps Script Backend (Code.gs)
  */
 
@@ -11,7 +11,7 @@ const SPREADSHEET_ID = "1m9w7GNPNjC5unWbxkt2xYS9V_COkDDEjy8aNwsD5PkM";
 const SETTINGS_SHEET_NAME = "SİSTEM_AYARLAR";
 const LOGS_SHEET_NAME = "GİRİŞ_LOGLARI";
 const PROGRESS_SHEET_NAME = "_GÜNLÜK_İLERLEME";
-const MONTH_SHEET_HEADER = ["Mağaza Adı", "kota", "Gecikme Tahsilat Toplam", "Oran"];
+const MONTH_SHEET_HEADER = ["Mağaza Adı", "Gecikmiş Bakiye", "Yapılan Tahsilat", "Oran"];
 
 
 /**
@@ -551,8 +551,8 @@ function getAllBranchesDataForMonth(ss, monthName) {
   const header = data[0].map(h => (h || "").toString().trim().replace(/İ/g, "i").replace(/I/g, "ı").toLocaleLowerCase('tr-TR'));
 
   let branchCol = header.findIndex(h => h.includes("mağaza") || h.includes("magaza") || h.includes("şube") || h.includes("sube"));
-  let kotaCol = header.findIndex(h => h.includes("kota"));
-  // Eski "Net Peşinat Toplam" başlıklı sayfalar da okunur.
+  // Eski "kota" / "Net Peşinat Toplam" başlıklı sayfalar da okunur.
+  let kotaCol = header.findIndex(h => h.includes("gecikmiş bakiye") || h.includes("kota"));
   let tahsilatCol = header.findIndex(h => isCollectionHeader(h));
   let oranCol = header.findIndex(h => h.includes("oran"));
 
@@ -586,13 +586,13 @@ function getAllBranchesDataForMonth(ss, monthName) {
     if (!isRealBranch(rawName)) continue;
 
     let oran = 0;
-    if (oranCol < data[i].length && data[i][oranCol] !== "" && data[i][oranCol] !== null) {
+    if (kota > 0 && tahsilat !== 0) {
+      oran = (tahsilat / kota) * 100;
+    } else if (oranCol < data[i].length && data[i][oranCol] !== "" && data[i][oranCol] !== null) {
       oran = parseNumeric(data[i][oranCol]);
       if (oran > 0 && oran <= 1 && data[i][oranCol].toString().indexOf("%") === -1 && oran < 0.99) {
         oran = oran * 100;
       }
-    } else if (kota > 0) {
-      oran = (tahsilat / kota) * 100;
     }
 
     // Tahsilat 0 geldiyse ama kota ve oran varsa türet
@@ -1005,12 +1005,12 @@ function setAdminPassword(ss, newAdminPassword) {
 }
 
 /**
- * Tahsil edilen tutar sütununu tanır: "Gecikme Tahsilat Toplam" veya eski "Net Peşinat Toplam".
- * Başlığında "kota" geçen sütun (ör. "Gecikme Kotası") tahsilat sayılmaz.
+ * Tahsil edilen tutar sütununu tanır: "Yapılan Tahsilat", "Gecikme Tahsilat Toplam"
+ * veya eski "Net Peşinat Toplam". Oran, hedef ve kota sütunları tahsilat sayılmaz.
  */
 function isCollectionHeader(h) {
-  if (!h || h.includes("kota")) return false;
-  return h.includes("tahsilat") || h.includes("gecikme") || h.includes("peşinat") || h.includes("pesinat");
+  if (!h || h.includes("kota") || h.includes("oran") || h.includes("hedef")) return false;
+  return h.includes("tahsilat") || h.includes("peşinat") || h.includes("pesinat");
 }
 
 function parseNumeric(val) {
